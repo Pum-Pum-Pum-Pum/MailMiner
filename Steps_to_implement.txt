@@ -1,0 +1,167 @@
+
+How to use:
+
+1. Install dependencies: pip install -r requirements.txt
+2. Ensure app/config.ini is valid for your OCI tenancy and model; oci_api_key.pem accessible as configured.
+3. Streamlit tester (dry-run): run the command below.
+4. Real run: set run.dry_run: false in config.yaml, then execute: python process_emails.py
+5. One-step classification: python classify_from_excel/run_once.py (writes predictions to classify_from_excel/output/)
+
+Notes:
+
+- Excel path and password are set in config.yaml. LOV sheet column “Module” is authoritative for allowed Modules.
+- Outlook folders are configured (Pending_Process, Processed, Skipped, Failed). Movement honors dry_run and policies.
+- Summarize and predict go through app/main.py; summarization runtime overrides keep max_tokens at 80 and temperature at 0.1.
+- Logs are in logs/runner.log (JSON); summaries in src/diagnostics/summaries/YYYY-MM-DD.json. Forensics dumps to src/diagnostics/errors/.txt on errors.
+
+Manual testing:: .venv\Scripts\python -m streamlit run streamlit_app/Home.py
+Run using streamlit and check
+
+Step1:
+1. Create a virtual environment and activate it.
+2. Install the required packages using pip:
+   pip install -r requirements.txt
+Step2:
+1. Ensure that the app/config.ini file is correctly set up with your OCI tenancy and model details.
+
+
+Added standalone test scripts for each requested pipeline component. These can be run independently without starting the full runner or Streamlit.
+
+Created scripts (in scripts/):
+
+1. test_summarize.py
+
+   - Tests LLM summarization (uses src/pipeline/summarize.py).
+
+   - Examples:
+
+     - .venv\Scripts\python scripts\test_summarize.py --text "Noisy email body here..."
+     - .venv\Scripts\python scripts\test_summarize.py --file sample_email.txt
+     - type sample_email.txt | .venv\Scripts\python scripts\test_summarize.py
+     - With overrides: --max-tokens 80 --temperature 0.1 --config config.yaml
+
+2. test_predict.py
+
+   - Tests LLM classification to Module/Submodule (uses src/pipeline/predict.py).
+
+   - Loads LOV Modules from Excel (config.yaml).
+
+   - Examples:
+
+     - .venv\Scripts\python scripts\test_predict.py --text "Short issue description..."
+     - .venv\Scripts\python scripts\test_predict.py --file desc.txt
+     - type desc.txt | .venv\Scripts\python scripts\test_predict.py
+
+3. test_extract.py
+
+   - Tests External Log No extraction (uses src/pipeline/extract.py).
+
+   - Examples:
+
+     - .venv\Scripts\python scripts\test_extract.py --subject "Ref ID: 123456"
+     - .venv\Scripts\python scripts\test_extract.py --body "ticket no: 987654"
+     - .venv\Scripts\python scripts\test_extract.py --subject "Hello" --body "Please check 1234567 in logs"
+
+4. test_filters.py
+
+   - Tests filter decisions (uses src/pipeline/filters.py).
+
+   - Examples:
+
+     - .venv\Scripts\python scripts\test_filters.py --sender noreply@domain.com --subject "Promo" --body "Short" --received "2025-12-18 10:30"
+     - .venv\Scripts\python scripts\test_filters.py --sender user@example.com --subject "Ticket 123456" --body "Valid body" --received "2025-12-18"
+     - .venv\Scripts\python scripts\test_filters.py --body "Out of office auto-reply"
+
+5. test_actions.py
+
+   - Exercises actions (move policies) in dry-run; uses a FakeOutlookClient stub (no real moves).
+
+   - Examples:
+
+     - .venv\Scripts\python scripts\test_actions.py --action success --dry-run true
+     - .venv\Scripts\python scripts\test_actions.py --action skipped --dry-run true
+     - .venv\Scripts\python scripts\test_actions.py --action failed --dry-run false
+
+6. test_dedup.py
+
+   - Tests dedup + write logic (append or update). Can operate on a TEMP copy of Excel (recommended).
+
+   - Examples:
+
+     - Append to TEMP copy: .venv\Scripts\python scripts\test_dedup.py --external-log-no 123456 --subject "Sample" --description "Desc" --module "UserUpdateNeeded" --submodule "" --temp-copy
+     - Update duplicate on TEMP copy: .venv\Scripts\python scripts\test_dedup.py --external-log-no 123456 --subject "Updated subject" --description "Updated desc" --module "Payments" --submodule "NEFT timeout" --temp-copy --on-duplicate update_selected
+     - Read-only dedup check: .venv\Scripts\python scripts\test_dedup.py --external-log-no 123456 --read-only
+
+Prerequisites for LLM scripts (summarize/predict):
+
+- Activate venv: ..venv\Scripts\Activate.ps1 (PowerShell) or .venv\Scripts\activate.bat (Cmd)
+- Ensure app/config.ini has correct compartment_id, endpoint, model_id, and key_file path (matching your OCI setup).
+- Ensure config.yaml llm.app_config_ini points to app/config.ini and Excel path/columns are correct.
+- Excel file must be reachable for predict (to load LOV), and for dedup test (if not using --temp-copy).
+
+These scripts let you iterate on each module quickly and verify behavior in isolation.
+
+
+Directly running src/pipeline/summarize.py won’t work as a standalone because:
+
+- It’s a library module (no __main__ entry/arg parsing).
+- It depends on config and OCI setup (config.yaml and app/config.ini via app/main.py).
+
+I added a dedicated CLI harness to test summarization in isolation:
+
+- File: scripts/test_summarize.py
+- It loads config.yaml, optionally applies runtime overrides (max_tokens, temperature), then calls summarize_text(cfg, body, logger=None) and prints the result.
+
+Prerequisites:
+
+- Activate venv:
+
+  - PowerShell: ..venv\Scripts\Activate.ps1
+  - Cmd: .venv\Scripts\activate.bat
+
+- Ensure app/config.ini is valid for OCI (compartment_id, endpoint, model_id, key_file path).
+
+- Ensure config.yaml points to the correct app/config.ini and has llm settings.
+
+Usage examples:
+
+- Inline text: .venv\Scripts\python scripts\test_summarize.py --text "User reports intermittent payment timeout when submitting NEFT transfer. Steps attached..."
+- From a file: .venv\Scripts\python scripts\test_summarize.py --file sample_email.txt
+- From stdin: type sample_email.txt | .venv\Scripts\python scripts\test_summarize.py
+- With runtime overrides (no disk edits): .venv\Scripts\python scripts\test_summarize.py --file sample_email.txt --max-tokens 80 --temperature 0.1
+
+What it does:
+
+- Reads the body (from --text, --file, or stdin)
+- Loads config.yaml (or --config path)
+- Applies optional overrides
+- Calls the same Oracle LLM code path used in the pipeline (via app/main.py helpers)
+- Prints the summary
+
+Notes:
+
+- If OCI call fails (bad creds/network), summarize_text falls back to truncated input (you’ll still see output).
+- This script lets you iterate on src/pipeline/summarize.py quickly without running the full pipeline or Streamlit.
+
+
+Two clean ways to run the test scripts:
+
+Option A: Run as a module from the project root (recommended)
+
+- Execute from the MailMiner_v1 directory using -m so the project root is on sys.path:
+
+ W - Summarize: .venv\Scripts\python -m scripts.test_summarize --text "body to summarize..."
+ L - Predict: .venv\Scripts\python -m scripts.test_predict --text "description..."
+ W - Extract: .venv\Scripts\python -m scripts.test_extract --subject "Ref ID: 123456"
+  - Filters: .venv\Scripts\python -m scripts.test_filters --sender user@x.com --body "content"
+  - Actions: .venv\Scripts\python -m scripts.test_actions --action success --dry-run true
+  - Dedup: .venv\Scripts\python -m scripts.test_dedup --external-log-no 123456 --read-only
+
+Option B: Add a small sys.path bootstrap at the top of each test script
+
+- Insert these lines at the top of scripts/test_*.py files (before from src ... imports): import os, sys sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+- Then python scripts\test_summarize.py works even without -m.
+
+Alternative: Set PYTHONPATH to project root before running:
+
+- PowerShell (from project root): $env:PYTHONPATH = (Get-Location).Path .venv\Scripts\python scripts\test_summarize.py --text "body..."

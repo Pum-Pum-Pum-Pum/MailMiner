@@ -1,0 +1,84 @@
+# SAMPLE_config.yaml (no secrets)
+# Copy this file to the project root as: config.yaml
+# Then edit values for your environment. Comments explain each field.
+#
+# Path conventions:
+# - Absolute path: C:\path\to\file.xlsx
+# - Relative path: relative to the project root (MailMiner_v1), e.g. .\log\PNB_Hulk_Production_Issue_Log.xlsx
+#
+# Outlook folder paths:
+# - Use "Inbox/SubFolder" style. Subfolders must exist under your Outlook Inbox (unless you specify a store name).
+
+excel:
+  # Excel workbook containing the Issue Log and LOV sheets
+  path: ".\\log\\PNB_Hulk_Production_Issue_Log.xlsx"   # Change to your actual path (absolute or relative)
+  password: ""                                         # Optional: supply only if the workbook is password-protected
+  main_sheet: "Details"                                # Sheet where rows are appended/updated
+  lov_sheet: "LOV"                                     # Sheet providing Modules LOV
+  columns:
+    # Map canonical names to the exact Excel header labels in your workbook
+    ofss_issue_no: "OFSS Issue No"
+    external_log_no: "External Issue Ref No"
+    subject: "Remarks / Internal Analylsis"
+    description: "Issue Description"
+    module: "Module"
+    submodule: "Sub Module"
+    system_date: "Baseline Date"
+
+outlook:
+  # Folder names must exist in Outlook. Default assumes subfolders under Inbox.
+  pending_folder: "Inbox/Pending_Process"
+  processed_folder: "Inbox/Processed"
+  skipped_folder: "Inbox/Skipped"
+  failed_folder: "Inbox/Failed"
+
+filters:
+  # Skip lists are case-insensitive where regex uses (?i). Adjust to your environment.
+  skip_senders:
+    - "alerts@domain.com"
+    - "noreply@domain.com"
+  skip_domains:
+    - "@marketing.com"
+  skip_subject_regex:
+    - "(?i)newsletter"
+    - "(?i)promotion"
+  skip_body_regex:
+    - "(?i)out of office"
+  min_body_chars: 50           # Skip emails with too-short body content
+  date_range_days: null        # Optional: limit to emails within N days (null = disabled)
+
+llm:
+  # LLM settings. For Oracle GenAI, app_config_ini must point to app/config.ini
+  provider: "oci"              # Uses app/main.py helpers
+  app_config_ini: "app/config.ini"
+  temperature: 0.1
+  max_tokens: 300              # Runtime override for summarize call
+  timeout_sec: 30
+  prediction_threshold: 0.5    # If model confidence < threshold, Module becomes "UserUpdateNeeded"
+
+summarization:
+  # Number of quoted fragments from the email thread to include (latest + N)
+  include_quoted_fragments: 3
+
+backups:
+  # Daily backup performed at runner start (idempotent for the same date).
+  dir: ".\\log\\backup"
+  date_format: "%Y-%m-%d"
+  retries:
+    attempts: 5
+    sleep_seconds: 3
+
+logging:
+  # Logs go to logs/runner.log with structured JSON
+  dir: "logs"
+  level: "INFO"
+  structured_json: true
+  rotate_when: "midnight"
+  backup_count: 14
+
+run:
+  # Control flags/policies:
+  dry_run: false               # true: no Excel writes, no Outlook moves (safe for tests)
+  move_on_skip: true           # On filter skip or duplicate skip, move to Skipped if true
+  fail_policy: "leave"         # "leave" or "move_failed"
+  on_duplicate: "update_selected"  # "update_selected" or "skip"

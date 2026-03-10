@@ -1,0 +1,6 @@
+log/
+log/backup/
+logs/
+classify_from_excel/output/
+src/diagnostics/errors/
+src/diagnostics/summaries/

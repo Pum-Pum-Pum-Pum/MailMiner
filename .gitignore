@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# Secrets
+.env
+.env.*
+app/
+app/config.ini
+config.yaml
+app/oci_api_key.pem
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs and diagnostics
+logs/
+*.log
+src/diagnostics/errors/
+src/diagnostics/summaries/
+
+# Data/output files
+classify_from_excel/output/
+log/
+log/backup/
+
+# IDE / OS
+.vscode/
+.DS_Store
+Thumbs.db

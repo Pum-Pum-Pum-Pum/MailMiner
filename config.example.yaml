@@ -1,0 +1,65 @@
+# Central configuration for Email-to-Issue-Log pipeline
+
+excel:
+  path: "C:\\OC\\AI\\Projects\\IssueLog_Update_From_Email\\MailMiner_v1\\log\\PNB_Hulk_Production_Issue_Log.xlsx"
+  password: "xxx"
+  main_sheet: "Details"
+  lov_sheet: "LOV"
+  columns:
+    ofss_issue_no: "OFSS Issue No"
+    external_log_no: "External Issue Ref No"
+    subject: "Remarks / Internal Analylsis"
+    description: "Issue Description"
+    module: "Module"
+    submodule: "Sub Module"
+    system_date: "Baseline Date"
+
+outlook:
+  pending_folder: "Inbox/Pending_Process"
+  processed_folder: "Inbox/Processed"
+  skipped_folder: "Inbox/Skipped"
+  failed_folder: "Inbox/Failed"
+
+filters:
+  skip_senders:
+    - "google@gmail.com"
+  skip_domains:
+    - "@yammer.com"
+  skip_subject_regex:
+    - "(?i)newsletter"
+    - "(?i)promotion"
+  skip_body_regex:
+    - "(?i)out of office"
+  min_body_chars: 50
+  date_range_days: null
+
+llm:
+  provider: "local"              # Use app/main.py
+  app_config_ini: "app/config.ini"
+  temperature: 0.1
+  max_tokens: 300               # Runtime override for summarize call
+  timeout_sec: 30
+  prediction_threshold: 0.5
+
+summarization:
+  include_quoted_fragments: 3
+
+backups:
+  dir: ".\\log\\backup"
+  date_format: "%Y-%m-%d"
+  retries:
+    attempts: 5
+    sleep_seconds: 3
+
+logging:
+  dir: "logs"
+  level: "INFO"
+  structured_json: true
+  rotate_when: "midnight"
+  backup_count: 14
+
+run:
+  dry_run: false
+  move_on_skip: true
+  fail_policy: "leave"         
+  on_duplicate: "update_selected"
